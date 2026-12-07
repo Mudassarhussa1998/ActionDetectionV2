@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import signal
 import time
 from collections import deque
 from pathlib import Path
@@ -33,6 +34,13 @@ from actv2.evaluate import load_v2
 from actv2.rules import Confirmer, Rules
 from actv2.utils.common import get_logger, resolve
 from actv2.utils.video import list_videos
+
+STOP = {"flag": False, "lost": False}   # set by Ctrl+C / kill: the loop ends cleanly so the mp4 is finalized
+
+
+def _stop(*_):
+    STOP["flag"] = True
+
 
 log = get_logger("realtime")
 SKELETON = [(5, 7), (7, 9), (6, 8), (8, 10), (5, 6), (5, 11), (6, 12), (11, 12), (11, 13), (13, 15), (12, 14),
@@ -124,7 +132,7 @@ class Detector:
         loop_times: deque = deque(maxlen=30)
         every = float(self.rc["decide_every_sec"])
         try:
-            while True:
+            while not STOP["flag"]:
                 ok, frame = cap.read()
                 if not ok or frame is None:
                     fails += 1
@@ -132,6 +140,7 @@ class Detector:
                         time.sleep(0.05)
                         continue
                     if live:
+                        STOP["lost"] = True       # exit code 3: the RTSP launcher reconnects
                         log.error("camera returned no frames (is another app using it? try --source 1)")
                     break
                 fails = 0
@@ -251,6 +260,8 @@ def main() -> None:
     ap.add_argument("--show", action="store_true", help="show a live window (q quits)")
     ap.add_argument("--device", default=None, help="cuda | mps | cpu (default: best available)")
     args = ap.parse_args()
+    signal.signal(signal.SIGINT, _stop)
+    signal.signal(signal.SIGTERM, _stop)
     rc = yaml.safe_load(resolve(args.config).read_text())
     device = pick_device(args.device or rc.get("device"))
     out_dir = resolve(args.out)
@@ -271,6 +282,8 @@ def main() -> None:
     else:
         name = "camera" if live else Path(src).stem
         det.process(src, out_dir, name, args.show, live=live)
+        if STOP["lost"] and not STOP["flag"]:
+            raise SystemExit(3)
 
 
 if __name__ == "__main__":
