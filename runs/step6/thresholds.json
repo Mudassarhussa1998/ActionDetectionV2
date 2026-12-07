@@ -1,0 +1,12 @@
+{
+  "violence": {
+    "threshold": 0.75,
+    "confirm": 1,
+    "gates": "none"
+  },
+  "fall": {
+    "threshold": 0.5,
+    "confirm": 1,
+    "gates": "drop"
+  }
+}
