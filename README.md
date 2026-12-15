@@ -1,3 +1,8 @@
+<p align="center">
+  <img src="assets/actiondetection-banner.png" alt="ActionDetectionV2 Banner" width="100%">
+</p>
+
+
 # ActionDetection V2
 
 New model for room CCTV: **YOLO26-pose + tracking -> SkelFormer skeleton action model** for `normal`, `violence`,
